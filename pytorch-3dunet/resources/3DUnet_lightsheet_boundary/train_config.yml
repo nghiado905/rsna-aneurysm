@@ -1,0 +1,98 @@
+model:
+  name: ResidualUNet3D
+  in_channels: 1
+  out_channels: 1
+  layer_order: gcr
+  f_maps: 32
+  num_groups: 8
+  final_sigmoid: true
+
+loss:
+  name: BCEDiceLoss
+  ignore_index: null
+  skip_last_target: true
+
+optimizer:
+  learning_rate: 0.0002
+  weight_decay: 0.00001
+
+eval_metric:
+  name: DiceCoefficient
+  threshold: 0.4
+  use_last_target: true
+  use_first_input: true
+
+lr_scheduler:
+  name: ReduceLROnPlateau
+  mode: max   # Dice càng cao càng tốt
+  factor: 0.2
+  patience: 10
+
+trainer:
+  tensorboard_formatter:
+    skip_last_target: true
+  eval_score_higher_is_better: True
+  checkpoint_dir: D:\VietRAD\rsna-intracranial-aneurysm-detection\checkpoints
+  resume: null
+  pre_trained: null
+  validate_after_iters: 500
+  log_after_iters: 250
+  max_num_epochs: 300
+  max_num_iterations: 100000
+
+loaders:
+  dataset: StandardHDF5Dataset
+  num_workers: 8
+  raw_internal_path: raw
+  label_internal_path: label
+  random_scale: 10
+  random_scale_probability: 0.05
+  global_normalization: true
+
+  train:
+    file_paths:
+      - D:\VietRAD\rsna-intracranial-aneurysm-detection\h5_data\train
+
+    slice_builder:
+      name: FilterSliceBuilder
+      patch_shape: [32, 256, 256]   # phù hợp shape (32,512,512)
+      stride_shape: [16, 128, 128]  # overlap 50%
+      threshold: 0.5
+      slack_acceptance: 0.05
+
+    transformer:
+      raw:
+        - name: Standardize
+        - name: RandomFlip
+        - name: RandomRotate90
+        - name: ToTensor
+          expand_dims: true
+      label:
+        - name: RandomFlip
+        - name: RandomRotate90
+        - name: StandardLabelToBoundary
+          append_label: true
+        - name: ToTensor
+          expand_dims: false
+
+  val:
+    file_paths:
+      - D:\VietRAD\rsna-intracranial-aneurysm-detection\h5_data\val
+
+    slice_builder:
+      name: FilterSliceBuilder
+      patch_shape: [32, 256, 256]
+      stride_shape: [32, 256, 256]
+      threshold: 0.5
+      slack_acceptance: 0.05
+
+    transformer:
+      raw:
+        - name: Standardize
+        - name: ToTensor
+          expand_dims: true
+      label:
+        - name: StandardLabelToBoundary
+          append_label: true
+        - name: ToTensor
+          expand_dims: false
